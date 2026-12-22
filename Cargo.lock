@@ -860,6 +860,7 @@ dependencies = [
  "hound",
  "sha2",
  "sonolink-core",
+ "sonolink-sim",
 ]
 
 [[package]]
@@ -871,6 +872,13 @@ dependencies = [
  "rustfft",
  "sha2",
  "zstd",
+]
+
+[[package]]
+name = "sonolink-sim"
+version = "0.1.0"
+dependencies = [
+ "rustfft",
 ]
 
 [[package]]

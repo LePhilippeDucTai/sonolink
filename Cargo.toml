@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/sonolink-core", "crates/sonolink-cli"]
+members = ["crates/sonolink-core", "crates/sonolink-sim", "crates/sonolink-cli"]
 
 [workspace.package]
 version = "0.1.0"

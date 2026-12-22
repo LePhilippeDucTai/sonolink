@@ -1,6 +1,7 @@
 //! Sonolink: send a file from one device to another through the air, as sound.
 
 mod audio;
+mod bench;
 mod recv;
 mod send;
 
@@ -67,6 +68,30 @@ enum Command {
         #[arg(long)]
         device: Option<String>,
     },
+    /// Measure every profile through the simulated phone-to-phone channel (Markdown output)
+    Bench {
+        /// Transfers per table row, one seed each
+        #[arg(long, default_value_t = 50)]
+        trials: usize,
+        /// First seed; seeds are consecutive
+        #[arg(long, default_value_t = 1)]
+        first_seed: u64,
+        /// Main table only, without the degradation curves
+        #[arg(long)]
+        quick: bool,
+        /// Peak level of the transmitted signal, as in `send`
+        #[arg(long, default_value_t = 0.8)]
+        volume: f32,
+        /// Packets sent, as a multiple of the minimum needed
+        #[arg(long, default_value_t = 1.5)]
+        redundancy: f32,
+        /// Only measure this profile (repeatable; default: all four)
+        #[arg(long, value_parser = parse_profile)]
+        profile: Vec<ProfileId>,
+        /// Worker threads (default: one per CPU)
+        #[arg(long)]
+        jobs: Option<usize>,
+    },
     /// List audio devices
     Devices,
     /// List transmission profiles
@@ -111,6 +136,18 @@ fn main() -> ExitCode {
         }
         Command::Recv { out, wav, timeout, profile, device } => {
             recv::run(recv::RecvArgs { out, wav, timeout, profile, device })
+        }
+        Command::Bench { trials, first_seed, quick, volume, redundancy, profile, jobs } => {
+            bench::run(bench::BenchArgs {
+                trials,
+                first_seed,
+                quick,
+                volume,
+                redundancy,
+                profiles: if profile.is_empty() { ProfileId::ALL.to_vec() } else { profile },
+                jobs: jobs
+                    .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)),
+            })
         }
         Command::Devices => audio::list_devices().map_err(Failure::Other),
         Command::Profiles => {

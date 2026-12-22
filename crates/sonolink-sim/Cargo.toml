@@ -1,0 +1,9 @@
+[package]
+name = "sonolink-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Seeded phone-to-phone acoustic channel simulator (speaker, room, clocks, microphone). Shares no code with the modem."
+
+[dependencies]
+rustfft = "6"

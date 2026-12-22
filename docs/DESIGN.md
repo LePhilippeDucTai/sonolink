@@ -33,6 +33,11 @@ Code map (`crates/sonolink-core/src`):
 | `resample.rs` | Windowed-sinc fractional resampler |
 | `channel.rs` | Simulated channel (tests only) |
 
+A second, independent channel model lives in `crates/sonolink-sim`: two
+phones on a table, with speaker distortion, uneven responses, pink noise and
+clock drift. It shares no code with the modem and backs `sonolink bench`
+([CHANNEL-MODEL.md](CHANNEL-MODEL.md), [BENCH.md](BENCH.md)).
+
 Home-made: the whole physical layer (framing, preamble, synchronisation,
 channel estimation, equalisation, clock recovery, soft demapping, resampler).
 Generic crates: `rustfft` (FFT), `labrador-ldpc` (CCSDS LDPC codes),

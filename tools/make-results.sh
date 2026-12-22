@@ -15,6 +15,10 @@ cat > docs/RESULTS.md <<DOC
 speaker-to-microphone transfer has been measured yet: see
 [FIELD-TEST.md](FIELD-TEST.md), section 6.
 
+This page isolates one impairment at a time, with an exact in-band SNR. The
+harsher phone-to-phone channel, where everything happens at once, is in
+[BENCH.md](BENCH.md).
+
 The tables are produced by the test suite and copied here by
 \`tools/make-results.sh\`. To regenerate:
 
