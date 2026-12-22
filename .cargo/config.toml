@@ -1,0 +1,5 @@
+[env]
+PKG_CONFIG = { value = "tools/steamos/pkg-config", relative = true }
+
+[target.x86_64-unknown-linux-gnu]
+linker = "tools/steamos/cc"

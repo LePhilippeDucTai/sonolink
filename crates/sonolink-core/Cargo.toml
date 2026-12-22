@@ -1,0 +1,13 @@
+[package]
+name = "sonolink-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sonolink acoustic modem: OFDM physical layer, FEC, session layer, simulated channel"
+
+[dependencies]
+rustfft = "6"
+raptorq = "2"
+labrador-ldpc = "1"
+zstd = "0.13"
+sha2 = "0.10"

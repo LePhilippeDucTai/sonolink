@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = ["crates/sonolink-core", "crates/sonolink-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+# The modem is DSP-heavy: unoptimised test runs would take minutes.
+[profile.dev]
+opt-level = 3
+
+# Dependencies run without debug assertions: raptorq's internal checks make
+# large source blocks orders of magnitude slower.
+[profile.dev.package."*"]
+debug-assertions = false
+overflow-checks = false
+
+[profile.release]
+opt-level = 3
+lto = "thin"

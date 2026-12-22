@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# C linker driver for SteamOS (no compiler on the immutable /usr): borrow gcc from the
+# Freedesktop SDK flatpak. On a normal Linux desktop the system cc is used as is.
+set -euo pipefail
+if [ -x /usr/bin/cc ]; then
+  exec /usr/bin/cc "$@"
+fi
+link_cache="${XDG_CACHE_HOME:-$HOME/.cache}/sonolink"
+mkdir -p "$link_cache"
+exec flock "$link_cache/sdk-link.lock" flatpak run --user --filesystem=host --filesystem=/tmp --command=gcc \
+  runtime/org.freedesktop.Sdk/x86_64/24.08 "$@"

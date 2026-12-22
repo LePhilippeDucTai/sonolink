@@ -1,0 +1,19 @@
+[package]
+name = "sonolink-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sonolink command-line tool: send and receive files over sound"
+
+[[bin]]
+name = "sonolink"
+path = "src/main.rs"
+
+[dependencies]
+sonolink-core = { path = "../sonolink-core" }
+clap = { version = "4", features = ["derive"] }
+cpal = "0.15"
+hound = "3"
+
+[dev-dependencies]
+sha2 = "0.10"

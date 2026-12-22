@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# pkg-config for SteamOS: the SDK flatpak answers with the -l flags of libraries that SteamOS
+# ships in /usr/lib. On a normal Linux desktop the system pkg-config is used as is.
+if [ -x /usr/bin/pkg-config ]; then
+  exec /usr/bin/pkg-config "$@"
+fi
+exec flatpak run --user --filesystem=host --command=pkg-config \
+  runtime/org.freedesktop.Sdk/x86_64/24.08 "$@"
