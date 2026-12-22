@@ -11,7 +11,7 @@ use crate::packet::{
 use raptorq::{Decoder, Encoder, EncodingPacket, ObjectTransmissionInformation};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
-use std::io::{self, Read, Write};
+use std::io::{self, Read};
 
 /// Largest RaptorQ source block, in symbols. Bounds the decoding time.
 pub const MAX_BLOCK_SYMBOLS: u64 = 8192;
@@ -23,6 +23,57 @@ pub const MIN_COMPRESSION_GAIN: f64 = 0.03;
 pub const MAX_PAYLOAD_LEN: u64 = 255 * MAX_BLOCK_SYMBOLS * SYMBOL_LEN as u64;
 const REPAIR_BATCH: u32 = 64;
 const MAX_STASH: usize = 16384;
+
+/// Streaming zstd compressor. The C library does not build for WebAssembly,
+/// so a wasm sender transmits the payload raw (the format allows both).
+#[cfg(not(target_arch = "wasm32"))]
+struct Compressor(zstd::stream::Encoder<'static, Vec<u8>>);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Compressor {
+    fn new() -> io::Result<Self> {
+        Ok(Self(zstd::stream::Encoder::new(Vec::new(), ZSTD_LEVEL)?))
+    }
+
+    fn write(&mut self, chunk: &[u8]) -> io::Result<()> {
+        use std::io::Write;
+        self.0.write_all(chunk)
+    }
+
+    fn finish(self) -> io::Result<Option<Vec<u8>>> {
+        self.0.finish().map(Some)
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+struct Compressor;
+
+#[cfg(target_arch = "wasm32")]
+impl Compressor {
+    fn new() -> io::Result<Self> {
+        Ok(Self)
+    }
+
+    fn write(&mut self, _chunk: &[u8]) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn finish(self) -> io::Result<Option<Vec<u8>>> {
+        Ok(None)
+    }
+}
+
+/// Inflate a zstd payload, reading at most `limit` bytes of output.
+fn decompress(payload: &[u8], limit: u64) -> Result<Vec<u8>, String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let decoder = zstd::stream::Decoder::new(payload).map_err(|e| e.to_string())?;
+    #[cfg(target_arch = "wasm32")]
+    let decoder =
+        ruzstd::decoding::StreamingDecoder::new(payload).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    decoder.take(limit).read_to_end(&mut out).map_err(|e| e.to_string())?;
+    Ok(out)
+}
 
 fn oti(payload_len: u64, source_blocks: u8) -> ObjectTransmissionInformation {
     ObjectTransmissionInformation::new(payload_len, SYMBOL_LEN as u16, source_blocks, 1, 8)
@@ -54,7 +105,7 @@ impl TxSession {
     pub fn from_reader<R: Read>(name: &str, mut reader: R) -> io::Result<TxSession> {
         let mut hasher = Sha256::new();
         let mut raw = Vec::new();
-        let mut zenc = zstd::stream::Encoder::new(Vec::new(), ZSTD_LEVEL)?;
+        let mut zenc = Compressor::new()?;
         let mut chunk = vec![0u8; 64 * 1024];
         loop {
             let n = reader.read(&mut chunk)?;
@@ -62,18 +113,20 @@ impl TxSession {
                 break;
             }
             hasher.update(&chunk[..n]);
-            zenc.write_all(&chunk[..n])?;
+            zenc.write(&chunk[..n])?;
             raw.extend_from_slice(&chunk[..n]);
         }
         let compressed = zenc.finish()?;
         let sha256: [u8; 32] = hasher.finalize().into();
         let file_size = raw.len() as u64;
-        let worthwhile =
-            (compressed.len() as f64) < raw.len() as f64 * (1.0 - MIN_COMPRESSION_GAIN);
-        let (compression, payload) = if worthwhile {
-            (Compression::Zstd, compressed)
-        } else {
-            (Compression::None, raw)
+        let (compression, payload) = match compressed {
+            Some(compressed)
+                if (compressed.len() as f64)
+                    < raw.len() as f64 * (1.0 - MIN_COMPRESSION_GAIN) =>
+            {
+                (Compression::Zstd, compressed)
+            }
+            _ => (Compression::None, raw),
         };
         if payload.len() as u64 > MAX_PAYLOAD_LEN {
             return Err(io::Error::new(
@@ -340,15 +393,8 @@ pub fn rebuild(meta: &Meta, payload: Vec<u8>) -> Result<ReceivedFile, RxError> {
     let data = match meta.compression {
         Compression::None => payload,
         Compression::Zstd => {
-            let mut out = Vec::new();
-            let decoder = zstd::stream::Decoder::new(&payload[..])
-                .map_err(|e| RxError::Decompress(e.to_string()))?;
             // Never inflate past the announced size (plus one byte to detect excess).
-            decoder
-                .take(meta.file_size.saturating_add(1))
-                .read_to_end(&mut out)
-                .map_err(|e| RxError::Decompress(e.to_string()))?;
-            out
+            decompress(&payload, meta.file_size.saturating_add(1)).map_err(RxError::Decompress)?
         }
     };
     let actual: [u8; 32] = Sha256::digest(&data).into();

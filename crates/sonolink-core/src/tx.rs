@@ -14,6 +14,26 @@ pub struct Modulator {
     engine: OfdmEngine,
     training: Vec<Complex32>,
     perm: Vec<u32>,
+    /// Amplitude weight of every active carrier (spectral tilt), or `None` for a flat spectrum.
+    weights: Option<Vec<f32>>,
+}
+
+/// Carrier weights of a spectrum falling by `db_per_octave` from the lowest
+/// carrier upwards, normalised to keep the signal power unchanged.
+fn tilt_weights(profile: &Profile, db_per_octave: f32) -> Option<Vec<f32>> {
+    if db_per_octave == 0.0 {
+        return None;
+    }
+    let first = profile.carriers[0] as f32;
+    let mut w: Vec<f32> = profile
+        .carriers
+        .iter()
+        .map(|&k| 10f32.powf(-db_per_octave * (k as f32 / first).log2() / 20.0))
+        .collect();
+    let mean_power = w.iter().map(|x| x * x).sum::<f32>() / w.len() as f32;
+    let norm = 1.0 / mean_power.sqrt();
+    w.iter_mut().for_each(|x| *x *= norm);
+    Some(w)
 }
 
 impl Modulator {
@@ -24,6 +44,22 @@ impl Modulator {
             engine: OfdmEngine::new(),
             training: training_values(profile),
             perm: fec::interleaver(profile.rate.n()),
+            weights: None,
+        }
+    }
+
+    /// Attenuate the high frequencies by `db_per_octave` (0 = flat, 3 = the
+    /// slope of pink noise). The sound gets softer; the upper carriers lose
+    /// signal-to-noise ratio and the lower ones gain some. The preamble is
+    /// tilted the same way, so the receiver sees the tilt as part of the
+    /// channel and needs no setting.
+    pub fn set_tilt(&mut self, db_per_octave: f32) {
+        self.weights = tilt_weights(self.profile, db_per_octave);
+        self.training = training_values(self.profile);
+        if let Some(w) = &self.weights {
+            for (t, w) in self.training.iter_mut().zip(w) {
+                *t *= *w;
+            }
         }
     }
 
@@ -74,6 +110,11 @@ impl Modulator {
             for (j, &pos) in p.data_pos.iter().enumerate() {
                 values[pos] = p.modulation.map(&sym_bits[j * bps..(j + 1) * bps]);
             }
+            if let Some(w) = &self.weights {
+                for (v, w) in values.iter_mut().zip(w) {
+                    *v *= *w;
+                }
+            }
             self.engine.synth(&p.carriers, &values, scale, p.symbol_cp(m), &mut out);
         }
         for s in out.iter_mut() {
@@ -123,6 +164,11 @@ impl Transmitter {
             data_target,
             finished: false,
         }
+    }
+
+    /// See [`Modulator::set_tilt`]. Call before the first frame.
+    pub fn set_tilt(&mut self, db_per_octave: f32) {
+        self.modulator.set_tilt(db_per_octave);
     }
 
     pub fn profile(&self) -> &'static Profile {
@@ -196,7 +242,18 @@ impl Transmitter {
 /// Modulate a whole transmission into memory, with silence around it.
 /// Meant for tests and WAV output of small files.
 pub fn modulate_all(session: TxSession, profile: ProfileId, redundancy: f32) -> Vec<f32> {
+    modulate_all_tilted(session, profile, redundancy, 0.0)
+}
+
+/// [`modulate_all`] with a spectral tilt in dB per octave (see [`Modulator::set_tilt`]).
+pub fn modulate_all_tilted(
+    session: TxSession,
+    profile: ProfileId,
+    redundancy: f32,
+    tilt_db_per_octave: f32,
+) -> Vec<f32> {
     let mut tx = Transmitter::new(session, profile, Duration::Redundancy(redundancy));
+    tx.set_tilt(tilt_db_per_octave);
     let pad = SAMPLE_RATE as usize / 4;
     let mut out = vec![0f32; pad];
     while let Some(frame) = tx.next_frame() {
@@ -212,11 +269,39 @@ mod tests {
     use crate::profile::CLIP_RATIO;
 
     #[test]
+    fn a_tilted_spectrum_decodes_without_any_receiver_setting() {
+        let data: Vec<u8> = (0..6000u32).map(|i| (mix64(i as u64) & 0xff) as u8).collect();
+        for id in ProfileId::ALL {
+            let samples = modulate_all_tilted(TxSession::from_bytes("tilt.bin", &data), id, 1.5, 3.0);
+            let mut rx = crate::rx::Receiver::new(SAMPLE_RATE);
+            rx.push(&samples);
+            rx.finish();
+            let file = rx.take_result().expect("no result").expect("rejected");
+            assert_eq!(file.data, data, "{}", id.name());
+        }
+    }
+
+    #[test]
+    fn tilt_weights_keep_the_power_and_follow_the_slope() {
+        let p = ProfileId::Fast.profile();
+        assert!(tilt_weights(p, 0.0).is_none());
+        let w = tilt_weights(p, 3.0).unwrap();
+        let power = w.iter().map(|x| x * x).sum::<f32>() / w.len() as f32;
+        assert!((power - 1.0).abs() < 1e-4);
+        // One octave above the first carrier: 3 dB down.
+        let octave = p.carriers.iter().position(|&k| k >= 2 * p.carriers[0]).unwrap();
+        let drop_db = 20.0 * (w[0] / w[octave]).log10();
+        assert!((drop_db - 3.0).abs() < 0.05, "{drop_db}");
+    }
+
+    #[test]
     fn frames_have_the_expected_length_and_level() {
         for id in ProfileId::ALL {
+          for tilt in [0.0, 3.0] {
             let data = vec![0u8; 3000];
             let mut tx =
                 Transmitter::new(TxSession::from_bytes("zeros", &data), id, Duration::Redundancy(1.2));
+            tx.set_tilt(tilt);
             let total = tx.total_frames().unwrap();
             let mut frames = 0;
             while let Some(frame) = tx.next_frame() {
@@ -231,6 +316,7 @@ mod tests {
             }
             assert_eq!(frames, total);
             assert!(frames >= MIN_FRAMES);
+          }
         }
     }
 }

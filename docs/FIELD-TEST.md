@@ -3,8 +3,9 @@
 Goal: measure the real useful throughput from the Steam Deck (speaker) to a
 laptop (microphone), at about 1 m and then at 2-3 m, in a quiet room.
 
-Status: **not run yet.** This test needs two real devices and a person to run it. Until the table in
-section 6 is filled, every figure in `RESULTS.md` is a simulation.
+Status: **partly run.** First real transfers, from the Steam Deck speaker to
+an iPhone, are recorded in section 6. The laptop table at 1 m and 2-3 m is
+still empty; every figure in `RESULTS.md` and `BENCH.md` is a simulation.
 
 ## 1. Build on both devices
 
@@ -106,7 +107,49 @@ Profile and file for each run:
 | fast | `t150k.bin` | about 1 min 25 s |
 | turbo | `t150k.bin` | about 30 s (expected to work only within about 10 cm) |
 
-## 6. Results table (to fill)
+## 6. Results
+
+### First real transfers: Steam Deck to iPhone (2026-12-22)
+
+Sender: Steam Deck internal speaker, system volume 70 %, `--volume 0.8`.
+Receiver: iPhone on the same table at close range (distance not measured),
+quiet room. Run 1 was recorded with Voice Memos (lossless) and decoded with
+`sonolink recv --wav`. Runs 2 to 6 were decoded live on the iPhone by the
+browser receiver (`web/`, Safari); for those, only the outcome was written
+down, not the link figures shown by the page.
+
+| # | Profile | File | Sender settings | Outcome | Useful rate (B/s) | Codeword errors | SNR (dB) | Clock (ppm) |
+|---|---|---|---|---|---|---|---|---|
+| 1 | robust | 4 kB random | chirp preamble, flat | verified | 174 (23.0 s) | 0.0 % | 10.4 | +33 |
+| 2 | robust | 14 kB WebP | chirp preamble, flat, redundancy 2 | verified | not recorded | | | |
+| 3 | normal | 14 kB WebP | chirp preamble, flat, redundancy 2 | verified | not recorded | | | |
+| 4 | fast | 39 kB WebP | chirp preamble, flat, redundancy 2.5 | verified | not recorded | | | |
+| 5 | fast | 39 kB WebP | noise-like preamble, flat, redundancy 2.5 | verified | not recorded | | | |
+| 6 | fast | 39 kB WebP | noise-like preamble, tilt 3 dB per octave, redundancy 1.5 | verified | not recorded | | | |
+
+Runs 1 to 4 used the first preamble (a chirp, 3.5 dB louder than the
+payload); runs 5 and 6 use the current noise-like preamble.
+
+Estimated SNR per band of run 1:
+
+```
+   1000-2000  Hz   12.0 dB
+   2000-3000  Hz   12.6 dB
+   3000-4000  Hz    6.5 dB
+   4000-5000  Hz    3.3 dB
+   5000-6000  Hz    2.8 dB
+   6000-7000  Hz    4.2 dB
+```
+
+In run 1 the channel falls off above 3 kHz. Whether that comes from the
+speaker, the microphone or the placement is not known. The recording peaked
+at -10.5 dBFS.
+
+A recording compressed by Voice Memos (AAC) is expected to cap the SNR near
+7.5 dB (measured in loopback with AAC at 64 kbit/s): enough for `robust` and
+`normal`, not for `fast`. Use the lossless setting.
+
+### Laptop table (to fill)
 
 Room: ____________________  Laptop model: ____________________  Date: __________
 

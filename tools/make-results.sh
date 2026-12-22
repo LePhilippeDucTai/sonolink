@@ -11,8 +11,8 @@ done
 cat > docs/RESULTS.md <<DOC
 # Sonolink results
 
-**Everything on this page is simulation or WAV loopback.** No real
-speaker-to-microphone transfer has been measured yet: see
+**Everything on this page is simulation or WAV loopback.** The first real
+speaker-to-microphone transfers are recorded in
 [FIELD-TEST.md](FIELD-TEST.md), section 6.
 
 This page isolates one impairment at a time, with an exact in-band SNR. The
@@ -31,8 +31,8 @@ Definitions:
 
 - **SNR** is in-band: mean signal power divided by the noise power that falls
   inside the band of the profile. The noise is white over 0-24 kHz. The mean
-  signal power includes the louder preamble, which puts it 0.6 to 0.8 dB
-  above the payload power.
+  signal power includes the preamble, which is sent at the payload level.
+  These tables use a flat spectrum (\`send --tilt 0\`).
 - **Raw rate**: coded bits per second on the data carriers during payload
   symbols.
 - **After LDPC**: information bits per second out of the LDPC decoder, frame

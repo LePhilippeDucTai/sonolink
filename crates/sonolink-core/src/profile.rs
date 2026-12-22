@@ -3,7 +3,7 @@
 //! All profiles share the 48 kHz internal rate and an 8192-point FFT
 //! (5.86 Hz carrier spacing, 171 ms symbols). Long symbols are what makes
 //! the modem tolerate room reverberation: see `docs/DESIGN.md`. Profiles
-//! differ by band, cyclic prefix, constellation and LDPC rate. The preamble chirp of each profile is
+//! differ by band, cyclic prefix, constellation and LDPC rate. The preamble of each profile is
 //! distinct, so the receiver identifies the profile from the preamble alone.
 
 use crate::fec::CodeRate;
@@ -18,8 +18,10 @@ pub const NFFT: usize = 8192;
 pub const TARGET_SYMBOLS: usize = 12;
 /// One pilot every `PILOT_SPACING` active carriers.
 pub const PILOT_SPACING: usize = 32;
-/// Amplitude ratio of the preamble over payload symbols (RMS).
-pub const PREAMBLE_BOOST: f32 = 1.5;
+/// Amplitude ratio of the preamble over payload symbols (RMS). At 1.0 the
+/// noise-like preamble is not audible as a separate sound; a louder one would
+/// estimate the channel better (see `docs/DESIGN.md`, section 3).
+pub const PREAMBLE_BOOST: f32 = 1.0;
 /// Payload peak-to-RMS clipping ratio: payload RMS is `1 / CLIP_RATIO` of full scale.
 pub const CLIP_RATIO: f32 = 3.0;
 
@@ -68,8 +70,6 @@ pub struct Profile {
     pub cp: usize,
     pub modulation: Modulation,
     pub rate: CodeRate,
-    /// Sweep direction of the preamble chirp (+1 or -1).
-    pub chirp_sign: f32,
     /// A session metadata packet replaces the first codeword every `meta_period` frames.
     pub meta_period: usize,
 
@@ -97,7 +97,6 @@ impl Profile {
         cp: usize,
         modulation: Modulation,
         rate: CodeRate,
-        chirp_sign: f32,
         meta_period: usize,
     ) -> Profile {
         let df = SAMPLE_RATE as f32 / NFFT as f32;
@@ -120,7 +119,6 @@ impl Profile {
             cp,
             modulation,
             rate,
-            chirp_sign,
             meta_period,
             carriers,
             is_pilot,
@@ -159,9 +157,9 @@ impl Profile {
     }
 
     /// Cyclic prefix of the first payload symbol: twice the normal one. The
-    /// preamble is louder than the payload and its chirp ends on one band
-    /// edge, so its echo is the strongest and most coloured interference of
-    /// the frame; the longer guard lets it decay.
+    /// channel estimate comes from the preamble alone, so the first symbol is
+    /// the one that suffers most from any timing error; the longer guard also
+    /// lets the echo of the preamble decay.
     pub fn first_cp(&self) -> usize {
         2 * self.cp
     }
@@ -214,10 +212,10 @@ pub fn profiles() -> &'static [Profile] {
         use CodeRate::*;
         use Modulation::*;
         vec![
-            Profile::build(ProfileId::Robust, 1000.0, 6000.0, 2048, Bpsk, R12, 1.0, 4),
-            Profile::build(ProfileId::Normal, 800.0, 8000.0, 2048, Qpsk, R23, -1.0, 2),
-            Profile::build(ProfileId::Fast, 600.0, 10600.0, 3072, Qam16, R23, 1.0, 1),
-            Profile::build(ProfileId::Turbo, 500.0, 12000.0, 512, Qam64, R45, -1.0, 1),
+            Profile::build(ProfileId::Robust, 1000.0, 6000.0, 2048, Bpsk, R12, 4),
+            Profile::build(ProfileId::Normal, 800.0, 8000.0, 2048, Qpsk, R23, 2),
+            Profile::build(ProfileId::Fast, 600.0, 10600.0, 3072, Qam16, R23, 1),
+            Profile::build(ProfileId::Turbo, 500.0, 12000.0, 512, Qam64, R45, 1),
         ]
     })
 }

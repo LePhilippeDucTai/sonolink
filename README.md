@@ -11,6 +11,7 @@ acoustic modem written from scratch in Rust.
 ![Rust](https://img.shields.io/badge/rust-2021-orange.svg)
 ![Status](https://img.shields.io/badge/status-prototype-yellow.svg)
 ![Up to 1.7 kB/s](https://img.shields.io/badge/phone%20channel%20(simulated)-1.7%20kB%2Fs-brightgreen.svg)
+![Over the air](https://img.shields.io/badge/over%20the%20air-Steam%20Deck%20%E2%86%92%20iPhone-brightgreen.svg)
 
 </div>
 
@@ -25,10 +26,12 @@ there is no acknowledgement, so reliability comes from error-correcting codes
 only.
 
 > [!IMPORTANT]
-> **Status: prototype.** It works in simulation and in WAV loopback. It has
-> **not been measured over the air yet**; every figure below comes from a
-> simulated channel. The real-world procedure is in
-> [docs/FIELD-TEST.md](docs/FIELD-TEST.md).
+> **Status: prototype.** It works in simulation, in WAV loopback, and in a
+> first real test: files up to 39 kB went from a Steam Deck speaker to an
+> iPhone at close range with `robust`, `normal` and `fast`
+> ([docs/FIELD-TEST.md](docs/FIELD-TEST.md), section 6). Only one of those
+> runs has recorded figures, so **every figure below still comes from a
+> simulated channel.**
 
 ## Highlights
 
@@ -45,6 +48,10 @@ only.
 - **Never a wrong file.** SHA-256 over the original file; on a mismatch
   nothing is written. Zero wrong files in every benchmark run.
 - **Transparent compression.** zstd when it saves at least 3 %.
+- **A browser receiver.** The modem compiles to WebAssembly: a phone opens a
+  page, listens, decodes on the device and shows the file.
+- **A sound you can live with.** The preamble is noise-like and the spectrum
+  falls by 3 dB per octave, so a transfer is one steady, soft hiss.
 - **Honest benchmarks.** A separate channel simulator, with frozen
   parameters and no code shared with the modem.
 
@@ -57,11 +64,11 @@ flowchart LR
         B --> C[RaptorQ<br/>fountain code]
         C --> D[128-byte packets<br/>CRC-32]
         D --> E[LDPC<br/>scramble, interleave]
-        E --> F[OFDM frames<br/>chirp preamble]
+        E --> F[OFDM frames<br/>noise-like preamble]
     end
     F -. "speaker → air → microphone" .-> G
     subgraph Receiver
-        G[Chirp detection<br/>timing] --> H[Channel estimate<br/>clock recovery]
+        G[Preamble detection<br/>timing] --> H[Channel estimate<br/>clock recovery]
         H --> I[Equalise<br/>soft demapping]
         I --> J[LDPC decode<br/>CRC-32]
         J --> K[RaptorQ decode<br/>unzstd]
@@ -80,10 +87,10 @@ reverberant room, at no cost in rate. The full reasoning, with figures, is in
 
 | Profile | Modulation | Inner code | Band | Minimum SNR | Intended use |
 |---|---|---|---|---:|---|
-| `robust` | BPSK | LDPC 1/2 | 1.0-6.0 kHz | 0 dB | Far, quiet volume, noisy room |
-| `normal` | QPSK | LDPC 2/3 | 0.8-8.0 kHz | 4.5 dB | 1 to 3 m in a room |
+| `robust` | BPSK | LDPC 1/2 | 1.0-6.0 kHz | 0.5 dB | Far, quiet volume, noisy room |
+| `normal` | QPSK | LDPC 2/3 | 0.8-8.0 kHz | 5.0 dB | 1 to 3 m in a room |
 | `fast` | 16-QAM | LDPC 2/3 | 0.6-10.6 kHz | 10.5 dB | About 1 m, good hardware |
-| `turbo` | 64-QAM | LDPC 4/5 | 0.5-12.0 kHz | 18 dB | Cable, or an echo-free path |
+| `turbo` | 64-QAM | LDPC 4/5 | 0.5-12.0 kHz | 18.5 dB | Cable, or an echo-free path |
 
 Minimum SNR is the in-band figure measured in white noise. The receiver
 recognises the profile from the preamble; nothing to configure on that side.
@@ -160,10 +167,10 @@ at a time with an exact in-band SNR.
 
 | Profile | Raw rate | Useful rate, random file | Useful rate, source code | Minimum SNR |
 |---|---:|---:|---:|---:|
-| `robust` | 3.9 kbit/s | 164 B/s | 652 B/s | 0.0 dB |
-| `normal` | 11.2 kbit/s | 670 B/s | 2542 B/s | 4.5 dB |
-| `fast` | 28.2 kbit/s | 1826 B/s | 6355 B/s | 10.5 dB |
-| `turbo` | 62.9 kbit/s | 4727 B/s | 16449 B/s | 18.0 dB |
+| `robust` | 3.9 kbit/s | 164 B/s | 655 B/s | 0.5 dB |
+| `normal` | 11.2 kbit/s | 670 B/s | 2526 B/s | 5.0 dB |
+| `fast` | 28.2 kbit/s | 1826 B/s | 6890 B/s | 10.5 dB |
+| `turbo` | 62.9 kbit/s | 4727 B/s | 17833 B/s | 18.5 dB |
 
 | Simulated room | `robust` | `normal` | `fast` | `turbo` |
 |---|:---:|:---:|:---:|:---:|
@@ -210,10 +217,11 @@ macOS support comes from CoreAudio through `cpal` and is untested.
 | `sonolink send <file> [--profile robust\|normal\|fast\|turbo] [--volume 0.8]` | Play the file on the default output |
 | `sonolink send <file> --loop` | Repeat until Ctrl-C; the receiver can start at any time |
 | `sonolink send <file> --redundancy 2.0` | Send twice the minimum number of packets (default 1.5) |
+| `sonolink send <file> --tilt 0` | Flat spectrum: harsher sound, slightly more margin (default 3 dB per octave, softer) |
 | `sonolink send <file> --wav out.wav [--rate 44100]` | Write the signal to a WAV file instead |
 | `sonolink recv [--out <dir>] [--timeout 60]` | Listen on the default input, write the verified file |
 | `sonolink recv --wav in.wav` | Decode a recording |
-| `sonolink bench [--trials 50] [--quick] [--profile fast]` | Benchmark through the simulated phone channel |
+| `sonolink bench [--trials 50] [--quick] [--profile fast] [--tilt 3]` | Benchmark through the simulated phone channel |
 | `sonolink devices` / `sonolink profiles` | List audio devices / profiles |
 
 Exit codes of `recv`: 0 file written and verified, 1 transfer incomplete,
@@ -225,6 +233,35 @@ automatic gain), and begin with `normal`. At the end of a reception, `recv`
 prints the estimated SNR per 1 kHz band, which tells which profile the real
 channel allows.
 
+## Browser receiver
+
+`web/` is a receiver that runs in a phone browser: it captures the
+microphone, decodes with the same Rust modem compiled to WebAssembly, and
+shows the received file (text, image, audio and video preview; open, save,
+share). Nothing leaves the phone. It can also decode a recording file.
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.127
+tools/build-web.sh         # writes web/pkg
+tools/serve-web.py         # https://<local address>:8443/, self-signed certificate
+```
+
+Browsers give microphone access to HTTPS pages only. `serve-web.py` creates a
+self-signed certificate, which the phone must accept once. Behind a proxy
+that already provides a trusted certificate, serve plain HTTP instead, for
+example with Tailscale:
+
+```bash
+tools/serve-web.py --http --bind 127.0.0.1 --port 8771
+tailscale serve --bg --https=8446 http://127.0.0.1:8771
+```
+
+The page is in French. It was tested on an iPhone (Safari) through the
+Tailscale setup only: on that network the phone did not reach the sender
+over the local address, so the self-signed setup is untested on a phone. In the browser build, zstd payloads are decoded by a
+pure-Rust implementation.
+
 ## Repository layout
 
 | Path | Role |
@@ -232,6 +269,8 @@ channel allows.
 | `crates/sonolink-core` | The modem: OFDM physical layer, LDPC, RaptorQ session layer. Pure, no I/O. |
 | `crates/sonolink-cli` | The `sonolink` binary: sound card through `cpal`, WAV through `hound`, benchmark. |
 | `crates/sonolink-sim` | Phone-to-phone channel simulator. Shares no code with the modem. |
+| `crates/sonolink-web` | WebAssembly bindings of the receiver. |
+| `web/` | Browser receiver page (uses `web/pkg`, built by `tools/build-web.sh`). |
 | `docs/DESIGN.md` | Every design choice, with figures, and ways to gain throughput. |
 | `docs/RESULTS.md`, `docs/BENCH.md` | Generated result tables. |
 | `docs/CHANNEL-MODEL.md` | Assumptions of the phone channel simulator. |
@@ -240,8 +279,9 @@ channel allows.
 
 ## Limits and roadmap
 
-- **Not tested on real hardware yet.** That is the next step; the simulators
-  can be wrong in both directions.
+- **Barely tested on real hardware.** One device pair, one room, close
+  range, files up to 39 kB. The 1 m and 2-3 m tests are still to do; the
+  simulators can be wrong in both directions.
 - Both devices must stay still: a frame lasts about 3 s and the channel is
   estimated once per frame.
 - The band of each profile is fixed. Nothing adapts to a device that cuts
@@ -251,7 +291,7 @@ channel allows.
 Next candidates: an intermediate profile between `fast` and `turbo` (the
 receiver measures about 19 dB in the phone channel, far above what `fast`
 needs in white noise and just short of what `turbo` needs),
-and a browser build (WebAssembly) for phone-to-phone transfers. More ideas,
+and a sender in the browser, for phone-to-phone transfers. More ideas,
 ranked by expected gain, are in
 [docs/DESIGN.md](docs/DESIGN.md#12-ways-to-gain-throughput): a wider band,
 bit loading per sub-band, decision-directed channel re-estimation.

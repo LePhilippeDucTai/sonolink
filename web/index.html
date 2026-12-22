@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Sonolink</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sonolink</h1>
+    <p class="sub">Recevoir un fichier par le son</p>
+  </header>
+
+  <section class="card" id="listen-card">
+    <div class="state">
+      <span class="dot" id="dot"></span>
+      <span id="state-text">Prêt</span>
+    </div>
+
+    <div class="meter" aria-hidden="true"><div id="meter-fill"></div></div>
+    <p class="hint" id="level-text">Niveau du micro : –</p>
+
+    <div id="transfer" hidden>
+      <p class="filename" id="file-line"></p>
+      <progress id="progress" value="0" max="1"></progress>
+      <p class="hint" id="progress-text"></p>
+      <dl class="stats">
+        <div><dt>Profil</dt><dd id="s-profile">–</dd></div>
+        <div><dt>SNR</dt><dd id="s-snr">–</dd></div>
+        <div><dt>Erreurs</dt><dd id="s-err">–</dd></div>
+        <div><dt>Horloge</dt><dd id="s-ppm">–</dd></div>
+      </dl>
+    </div>
+
+    <p class="alert" id="alert" hidden></p>
+
+    <button class="primary" id="listen-btn">Écouter</button>
+    <label class="secondary" id="file-label">
+      Décoder un enregistrement
+      <input type="file" id="file-input" accept="audio/*,.m4a,.wav,.caf" hidden>
+    </label>
+  </section>
+
+  <section id="files"></section>
+
+  <footer>
+    <p>Lance l'écoute, puis l'envoi sur l'autre appareil. Garde les deux appareils
+    immobiles et cet écran allumé. Rien ne quitte ce téléphone : le décodage se fait ici.</p>
+  </footer>
+</main>
+
+<template id="file-template">
+  <article class="card file">
+    <h2 class="file-name"></h2>
+    <p class="hint file-meta"></p>
+    <div class="preview"></div>
+    <div class="actions">
+      <a class="btn open" target="_blank" rel="noopener">Ouvrir</a>
+      <a class="btn save">Enregistrer</a>
+      <button class="btn share" hidden>Partager</button>
+    </div>
+    <details>
+      <summary>Détails de la liaison</summary>
+      <p class="hint link-line"></p>
+      <div class="bands"></div>
+      <p class="sha"></p>
+    </details>
+  </article>
+</template>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

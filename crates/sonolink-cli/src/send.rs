@@ -19,6 +19,7 @@ pub struct SendArgs {
     pub wav: Option<PathBuf>,
     pub rate: u32,
     pub redundancy: f32,
+    pub tilt: f32,
     pub looping: bool,
     pub device: Option<String>,
     pub stereo: bool,
@@ -84,6 +85,9 @@ pub fn run(args: SendArgs) -> Result<(), Failure> {
     if args.redundancy < 1.0 {
         return Err(other("--redundancy must be at least 1.0".into()));
     }
+    if !(0.0..=6.0).contains(&args.tilt) {
+        return Err(other("--tilt must be between 0 and 6 dB per octave".into()));
+    }
     if args.looping && args.wav.is_some() {
         return Err(other("--loop cannot be combined with --wav".into()));
     }
@@ -121,7 +125,11 @@ pub fn run(args: SendArgs) -> Result<(), Failure> {
         p.nominal_payload_rate()
     );
     let duration = if args.looping { Duration::Forever } else { Duration::Redundancy(args.redundancy) };
-    let tx = Transmitter::new(session, args.profile, duration);
+    let mut tx = Transmitter::new(session, args.profile, duration);
+    tx.set_tilt(args.tilt);
+    if args.tilt > 0.0 {
+        println!("Tilt      -{} dB per octave (softer sound)", args.tilt);
+    }
     match tx.total_duration_s() {
         Some(seconds) => println!(
             "Air time  {:.1} s ({} frames, redundancy {:.2})",

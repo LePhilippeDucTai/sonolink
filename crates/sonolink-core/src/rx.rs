@@ -457,7 +457,7 @@ impl Demodulator {
             .collect();
         // Local estimate around each (symbol, carrier): catches what the
         // frame average hides, such as a click, a short tone or the echo of
-        // the preamble chirp on the first symbol. The larger of the two wins.
+        // the preamble on the first symbol. The larger of the two wins.
         let mut local = vec![0f32; symbols * k];
         for m in 0..symbols {
             let row = &err[m * k..(m + 1) * k];

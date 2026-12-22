@@ -1,7 +1,7 @@
 # Sonolink results
 
-**Everything on this page is simulation or WAV loopback.** No real
-speaker-to-microphone transfer has been measured yet: see
+**Everything on this page is simulation or WAV loopback.** The first real
+speaker-to-microphone transfers are recorded in
 [FIELD-TEST.md](FIELD-TEST.md), section 6.
 
 This page isolates one impairment at a time, with an exact in-band SNR. The
@@ -20,8 +20,8 @@ Definitions:
 
 - **SNR** is in-band: mean signal power divided by the noise power that falls
   inside the band of the profile. The noise is white over 0-24 kHz. The mean
-  signal power includes the louder preamble, which puts it 0.6 to 0.8 dB
-  above the payload power.
+  signal power includes the preamble, which is sent at the payload level.
+  These tables use a flat spectrum (`send --tilt 0`).
 - **Raw rate**: coded bits per second on the data carriers during payload
   symbols.
 - **After LDPC**: information bits per second out of the LDPC decoder, frame
@@ -41,12 +41,12 @@ is the Rust source code of the modem.
 
 | Profile | Band (Hz) | Constellation | LDPC rate | CP (ms) | Raw rate (bit/s) | After LDPC (bit/s) | Useful rate, incompressible file (B/s) | Useful rate, source code (B/s) | Minimum SNR (dB) |
 |---|---|---|---|---|---|---|---|---|---|
-| robust | 1002-6000 | BPSK | 1/2 | 42.7 | 3877 | 1600 | 164 | 652 | 0.0 |
-| normal | 803-7998 | QPSK | 2/3 | 42.7 | 11166 | 6171 | 670 | 2542 | 4.5 |
-| fast | 604-10600 | 16-QAM | 2/3 | 64.0 | 28193 | 15896 | 1826 | 6355 | 10.5 |
-| turbo | 504-12000 | 64-QAM | 4/5 | 10.7 | 62934 | 42756 | 4727 | 16449 | 18.0 |
+| robust | 1002-6000 | BPSK | 1/2 | 42.7 | 3877 | 1600 | 164 | 655 | 0.5 |
+| normal | 803-7998 | QPSK | 2/3 | 42.7 | 11166 | 6171 | 670 | 2526 | 5.0 |
+| fast | 604-10600 | 16-QAM | 2/3 | 64.0 | 28193 | 15896 | 1826 | 6890 | 10.5 |
+| turbo | 504-12000 | 64-QAM | 4/5 | 10.7 | 62934 | 42756 | 4727 | 17833 | 18.5 |
 
-Source-code corpus: 83516 bytes, zstd ratio 3.78.
+Source-code corpus: 90543 bytes, zstd ratio 3.77.
 
 Frame structure behind these figures:
 
@@ -71,25 +71,25 @@ so the echo is the limit. Redundancy 1.5.
 
 | Room | Profile | Decoded | Estimated SNR (dB) | Codewords lost | Useful rate (B/s) |
 |---|---|---|---|---|---|
-| near field (RT60 0.3 s, DRR +20 dB) | robust | yes | 26.6 | 0 % | 156 |
-| near field (RT60 0.3 s, DRR +20 dB) | normal | yes | 26.9 | 0 % | 670 |
-| near field (RT60 0.3 s, DRR +20 dB) | fast | yes | 27.6 | 0 % | 1826 |
-| near field (RT60 0.3 s, DRR +20 dB) | turbo | yes | 24.5 | 0 % | 4727 |
-| damped room, close (RT60 0.3 s, DRR +6 dB) | robust | yes | 19.9 | 0 % | 156 |
-| damped room, close (RT60 0.3 s, DRR +6 dB) | normal | yes | 19.7 | 0 % | 670 |
-| damped room, close (RT60 0.3 s, DRR +6 dB) | fast | yes | 23.3 | 0 % | 1826 |
-| damped room, close (RT60 0.3 s, DRR +6 dB) | turbo | no | 17.0 | 97 % | 0 |
-| living room ~1 m (RT60 0.5 s, DRR 0 dB) | robust | yes | 11.6 | 0 % | 156 |
-| living room ~1 m (RT60 0.5 s, DRR 0 dB) | normal | yes | 11.6 | 0 % | 670 |
-| living room ~1 m (RT60 0.5 s, DRR 0 dB) | fast | yes | 15.0 | 0 % | 1826 |
+| near field (RT60 0.3 s, DRR +20 dB) | robust | yes | 26.4 | 0 % | 156 |
+| near field (RT60 0.3 s, DRR +20 dB) | normal | yes | 26.6 | 0 % | 670 |
+| near field (RT60 0.3 s, DRR +20 dB) | fast | yes | 27.5 | 0 % | 1826 |
+| near field (RT60 0.3 s, DRR +20 dB) | turbo | yes | 24.3 | 0 % | 4727 |
+| damped room, close (RT60 0.3 s, DRR +6 dB) | robust | yes | 19.5 | 0 % | 156 |
+| damped room, close (RT60 0.3 s, DRR +6 dB) | normal | yes | 19.5 | 0 % | 670 |
+| damped room, close (RT60 0.3 s, DRR +6 dB) | fast | yes | 23.0 | 0 % | 1826 |
+| damped room, close (RT60 0.3 s, DRR +6 dB) | turbo | no | 0.0 | 100 % | 0 |
+| living room ~1 m (RT60 0.5 s, DRR 0 dB) | robust | yes | 11.3 | 0 % | 156 |
+| living room ~1 m (RT60 0.5 s, DRR 0 dB) | normal | yes | 11.5 | 0 % | 670 |
+| living room ~1 m (RT60 0.5 s, DRR 0 dB) | fast | yes | 14.8 | 0 % | 1826 |
 | living room ~1 m (RT60 0.5 s, DRR 0 dB) | turbo | no | 0.0 | 100 % | 0 |
-| living room ~2 m (RT60 0.5 s, DRR -6 dB) | robust | yes | 9.5 | 0 % | 156 |
-| living room ~2 m (RT60 0.5 s, DRR -6 dB) | normal | yes | 9.7 | 0 % | 670 |
-| living room ~2 m (RT60 0.5 s, DRR -6 dB) | fast | no | 13.6 | 46 % | 0 |
+| living room ~2 m (RT60 0.5 s, DRR -6 dB) | robust | yes | 9.2 | 0 % | 156 |
+| living room ~2 m (RT60 0.5 s, DRR -6 dB) | normal | yes | 9.6 | 0 % | 670 |
+| living room ~2 m (RT60 0.5 s, DRR -6 dB) | fast | no | 13.4 | 60 % | 0 |
 | living room ~2 m (RT60 0.5 s, DRR -6 dB) | turbo | no | 0.0 | 100 % | 0 |
-| live room ~3 m (RT60 0.6 s, DRR -10 dB) | robust | yes | 7.5 | 0 % | 156 |
-| live room ~3 m (RT60 0.6 s, DRR -10 dB) | normal | yes | 7.8 | 13 % | 536 |
-| live room ~3 m (RT60 0.6 s, DRR -10 dB) | fast | no | 11.9 | 96 % | 0 |
+| live room ~3 m (RT60 0.6 s, DRR -10 dB) | robust | yes | 7.3 | 0 % | 156 |
+| live room ~3 m (RT60 0.6 s, DRR -10 dB) | normal | yes | 7.8 | 30 % | 446 |
+| live room ~3 m (RT60 0.6 s, DRR -10 dB) | fast | no | 11.7 | 92 % | 0 |
 | live room ~3 m (RT60 0.6 s, DRR -10 dB) | turbo | no | 0.0 | 100 % | 0 |
 
 The estimated SNR is what the receiver measures after equalisation: echo
@@ -100,12 +100,12 @@ no frame was decoded.
 
 | Profile | True offset (ppm) | Estimated (ppm) | Decoded | Codewords lost |
 |---|---|---|---|---|
-| robust | -100 | -100.4 | yes | 0 % |
-| robust | +100 | +99.9 | yes | 0 % |
-| normal | -100 | -99.6 | yes | 0 % |
-| normal | +100 | +100.5 | yes | 0 % |
-| fast | -100 | -99.9 | yes | 0 % |
-| fast | +100 | +99.9 | yes | 0 % |
+| robust | -100 | -100.8 | yes | 0 % |
+| robust | +100 | +98.9 | yes | 0 % |
+| normal | -100 | -99.8 | yes | 0 % |
+| normal | +100 | +99.8 | yes | 0 % |
+| fast | -100 | -100.0 | yes | 0 % |
+| fast | +100 | +99.7 | yes | 0 % |
 | turbo | -100 | -99.9 | yes | 0 % |
 | turbo | +100 | +100.0 | yes | 0 % |
 
@@ -136,9 +136,9 @@ at 48 kHz, receiver at 44.1 kHz, signal attenuated by 34 dB (low volume).
 
 | Profile | Decoded | Estimated SNR (dB) | Estimated offset (ppm) | Codewords lost | Useful rate (B/s) |
 |---|---|---|---|---|---|
-| robust | yes | 13.8 | +60.2 | 0 % | 156 |
-| normal | yes | 13.6 | +60.2 | 0 % | 670 |
-| fast | yes | 16.1 | +60.1 | 0 % | 1826 |
+| robust | yes | 13.4 | +60.5 | 0 % | 156 |
+| normal | yes | 13.4 | +60.2 | 0 % | 670 |
+| fast | yes | 15.8 | +60.2 | 0 % | 1826 |
 
 ## 6. Band-limited microphone
 
@@ -149,8 +149,8 @@ whose band extends far above the cut lose the corresponding carriers.
 |---|---|---|
 | robust | yes | 0 % |
 | normal | yes | 0 % |
-| fast | no | 43 % |
-| turbo | no | 49 % |
+| fast | no | 44 % |
+| turbo | no | 50 % |
 
 ## 7. Impulsive noise
 
@@ -160,7 +160,7 @@ noise 6 dB above each profile's threshold. Redundancy 2.0.
 | Profile | Decoded | Codewords lost |
 |---|---|---|
 | robust | yes | 0 % |
-| normal | yes | 10 % |
+| normal | yes | 9 % |
 | fast | yes | 16 % |
 
 ## 8. WAV round trip with the command-line tool

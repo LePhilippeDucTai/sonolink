@@ -202,17 +202,30 @@ impl OfdmEngine {
     }
 }
 
-/// Carrier values of the training symbol: unit magnitude, quadratic
-/// (Schroeder) phases. In the time domain this is a chirp sweeping the
-/// profile band once per symbol, with a low crest factor.
-pub fn training_values(p: &Profile) -> Vec<Complex32> {
-    let k = p.carriers.len() as f64;
+/// Seed of the training symbol of each profile, indexed by `ProfileId`.
+/// Chosen offline among many for a low crest factor (see the ignored test
+/// `search_training_seeds`); fixed constants so that every build, native or
+/// WebAssembly, uses the same symbol.
+const TRAINING_SEEDS: [u64; 4] = [25223, 24801, 5339, 32881];
+
+fn training_values_for(p: &Profile, seed: u64) -> Vec<Complex32> {
+    let base = ((p.id.index() as u64) << 56) ^ (seed << 24) ^ 0x7A11_0000_0000_0000;
     (0..p.carriers.len())
-        .map(|i| {
-            let phase = p.chirp_sign as f64 * std::f64::consts::PI * (i * i) as f64 / k;
-            Complex32::new(phase.cos() as f32, phase.sin() as f32)
+        .map(|i| match crate::util::mix64(base ^ i as u64) & 3 {
+            0 => Complex32::new(1.0, 0.0),
+            1 => Complex32::new(0.0, 1.0),
+            2 => Complex32::new(-1.0, 0.0),
+            _ => Complex32::new(0.0, -1.0),
         })
         .collect()
+}
+
+/// Carrier values of the training symbol: unit magnitude, pseudo-random
+/// quaternary phases, different for every profile. In the time domain the
+/// symbol is noise-like, so it sounds like the payload around it instead of
+/// standing out as a sweep.
+pub fn training_values(p: &Profile) -> Vec<Complex32> {
+    training_values_for(p, TRAINING_SEEDS[p.id.index()])
 }
 
 /// Per-carrier time-domain scale of payload symbols for a profile.
@@ -295,17 +308,64 @@ mod tests {
         }
     }
 
+    fn crest_factor(eng: &mut OfdmEngine, p: &Profile, values: &[Complex32]) -> f32 {
+        let mut out = Vec::new();
+        eng.synth(&p.carriers, values, 1.0, 0, &mut out);
+        let peak = out.iter().fold(0f32, |a, &b| a.max(b.abs()));
+        let rms = (out.iter().map(|x| x * x).sum::<f32>() / out.len() as f32).sqrt();
+        peak / rms
+    }
+
     #[test]
-    fn preamble_peak_stays_below_full_scale() {
+    fn preamble_peaks_like_the_payload() {
+        // The payload is clipped at CLIP_RATIO times its RMS. The preamble is
+        // sent at PREAMBLE_BOOST times the payload level: its few highest
+        // peaks may touch the clip, by less than 10 %.
         let mut eng = OfdmEngine::new();
         for p in profiles() {
-            let t = training_values(p);
-            let mut out = Vec::new();
-            eng.synth(&p.carriers, &t, data_scale(p) * crate::profile::PREAMBLE_BOOST, 0, &mut out);
-            let peak = out.iter().fold(0f32, |a, &b| a.max(b.abs()));
-            let rms = (out.iter().map(|x| x * x).sum::<f32>() / out.len() as f32).sqrt();
-            println!("{:7} preamble rms {:.3} peak {:.3} crest {:.2}", p.name(), rms, peak, peak / rms);
-            assert!(peak < 1.0, "{} preamble clips: {peak}", p.name());
+            let crest = crest_factor(&mut eng, p, &training_values(p));
+            println!("{:7} preamble crest {crest:.3}", p.name());
+            let limit = 1.1 * crate::profile::CLIP_RATIO / crate::profile::PREAMBLE_BOOST;
+            assert!(crest < limit, "{} preamble clips too much: crest {crest}", p.name());
+        }
+    }
+
+    #[test]
+    fn training_symbols_of_different_profiles_do_not_correlate() {
+        let mut eng = OfdmEngine::new();
+        let waves: Vec<Vec<f32>> = profiles()
+            .iter()
+            .map(|p| {
+                let mut out = Vec::new();
+                eng.synth(&p.carriers, &training_values(p), 1.0, 0, &mut out);
+                out
+            })
+            .collect();
+        for (i, a) in waves.iter().enumerate() {
+            for b in &waves[i + 1..] {
+                let dot: f32 = a.iter().zip(b).map(|(x, y)| x * y).sum();
+                let ea: f32 = a.iter().map(|x| x * x).sum();
+                let eb: f32 = b.iter().map(|x| x * x).sum();
+                assert!((dot / (ea * eb).sqrt()).abs() < 0.1);
+            }
+        }
+    }
+
+    /// Prints the best seed per profile: `cargo test -p sonolink-core --release
+    /// search_training_seeds -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn search_training_seeds() {
+        let mut eng = OfdmEngine::new();
+        for p in profiles() {
+            let mut best = (f32::MAX, 0u64);
+            for seed in 0..40_000u64 {
+                let crest = crest_factor(&mut eng, p, &training_values_for(p, seed));
+                if crest < best.0 {
+                    best = (crest, seed);
+                }
+            }
+            println!("{:7} seed {} crest {:.3}", p.name(), best.1, best.0);
         }
     }
 }

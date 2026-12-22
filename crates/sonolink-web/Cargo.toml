@@ -1,0 +1,14 @@
+[package]
+name = "sonolink-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sonolink receiver for the browser (WebAssembly bindings)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+sonolink-core = { path = "../sonolink-core" }
+# Must match the installed wasm-bindgen CLI exactly (see tools/build-web.sh).
+wasm-bindgen = "=0.2.127"

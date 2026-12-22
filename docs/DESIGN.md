@@ -117,11 +117,13 @@ Costs of long symbols, and how they are handled:
 | fast | 3072 samples (64 ms) | 16-QAM needs about 14 dB in a room; +2.5 dB of SIR for 9 % of rate |
 | turbo | 512 samples (10.7 ms) | Cable or near field: no echo to absorb |
 
-The first payload symbol of each frame has a double CP. The preamble is
-3.5 dB louder than the payload and is a chirp, so its echo is concentrated on
-one band edge at the moment the first payload symbol starts. Before this fix
-the first codeword of every frame (the session header in the `fast` profile)
-was lost in reverberant rooms while every other codeword decoded.
+The first payload symbol of each frame has a double CP. It dates from the
+first preamble, a chirp 3.5 dB louder than the payload, whose echo was
+concentrated on one band edge when the first payload symbol started: the
+first codeword of every frame (the session header in the `fast` profile) was
+lost in reverberant rooms while every other codeword decoded. The preamble is
+now noise-like and at payload level (section 3); the double CP is kept and
+could be re-evaluated.
 
 ### Pilots
 
@@ -136,14 +138,19 @@ recovery and the per-symbol tracking (section 5).
 ```
 
 - Preamble: one cyclic prefix and two identical training symbols. The
-  training symbol has unit-magnitude carriers with quadratic (Schroeder)
-  phases. In the time domain it is a chirp sweeping the profile band once.
-  Its crest factor is 1.9, against about 3 for clipped OFDM, so it is sent
-  1.5 times louder (+3.5 dB) at the same peak level.
+  training symbol has unit-magnitude carriers with pseudo-random quaternary
+  phases, from a fixed seed per profile chosen for a low crest factor (3.1 to
+  3.2). In the time domain it is noise-like and sent at the payload level, so
+  a listener hears one steady hiss instead of a sweep every frame. The first
+  design was a chirp (Schroeder phases, crest factor 1.9) sent 3.5 dB louder:
+  better for channel estimation, but clearly audible and unpleasant. Measured
+  cost of the change in the phone-channel simulator: about 0.8 dB of estimated
+  SNR, no change at the nominal point, less margin at the edges (`robust` at
+  6 dB reference SNR 9/13 to 4/13, `fast` at 24 dB 6/13 to 3/13).
 - Payload: `M` = 10 to 12 OFDM symbols carrying a whole number of LDPC
   codewords, padded with pseudo-random bits.
-- There is no frame header. The profile is identified by the chirp itself:
-  each profile has its own band and sweep direction, and the receiver
+- There is no frame header. The profile is identified by the preamble itself:
+  each profile has its own band and phase sequence, and the receiver
   correlates against all four. The session is identified inside the packets
   (section 7). This saves one symbol per frame and removes a point of failure.
 
@@ -171,8 +178,9 @@ That holds for two devices on a table in a calm room.
   and places the FFT window so that the most path energy falls inside the
   CP, 32 samples before the first path.
 - Channel. `H[k]` is the average of the two training symbols divided by the
-  known values, on every carrier (no interpolation). With the +3.5 dB boost
-  the estimation noise costs 0.9 dB.
+  known values, on every carrier (no interpolation). The preamble is at
+  payload level, so the estimation noise costs about 1.8 dB (0.9 dB with the
+  former +3.5 dB boost).
 - Noise. After equalisation the receiver measures the error to the nearest
   constellation point. It keeps two estimates per carrier: the frame average
   (smoothed over 17 carriers) and a local one per symbol (49 carriers). The

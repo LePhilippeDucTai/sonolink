@@ -9,7 +9,7 @@
 use crate::Failure;
 use sonolink_core::rx::Receiver;
 use sonolink_core::session::TxSession;
-use sonolink_core::tx::modulate_all;
+use sonolink_core::tx::modulate_all_tilted;
 use sonolink_core::util::Rng;
 use sonolink_core::ProfileId;
 use sonolink_sim::Params;
@@ -23,6 +23,7 @@ pub struct BenchArgs {
     pub quick: bool,
     pub volume: f32,
     pub redundancy: f32,
+    pub tilt: f32,
     pub profiles: Vec<ProfileId>,
     pub jobs: usize,
 }
@@ -105,7 +106,12 @@ struct Case {
 
 impl Case {
     fn new(id: ProfileId, data: &[u8], params: Params, args: &BenchArgs) -> Case {
-        let mut audio = modulate_all(TxSession::from_bytes("bench.bin", data), id, args.redundancy);
+        let mut audio = modulate_all_tilted(
+            TxSession::from_bytes("bench.bin", data),
+            id,
+            args.redundancy,
+            args.tilt,
+        );
         for s in audio.iter_mut() {
             *s *= args.volume;
         }
@@ -332,14 +338,15 @@ pub fn run(args: BenchArgs) -> Result<(), Failure> {
     let mut out = String::new();
     writeln!(
         out,
-        "Simulated phone-to-phone channel, fingerprint `{}`: sender at 48 kHz, receiver at 44.1 kHz, clock offset 100 ppm, reference SNR {} dB, direct-to-reverberant ratio about 10 dB. {} trials per row (seeds {} to {}), peak level {}, redundancy {}.\n",
+        "Simulated phone-to-phone channel, fingerprint `{}`: sender at 48 kHz, receiver at 44.1 kHz, clock offset 100 ppm, reference SNR {} dB, direct-to-reverberant ratio about 10 dB. {} trials per row (seeds {} to {}), peak level {}, redundancy {}{}.\n",
         nominal.fingerprint(),
         nominal.snr_ref_db,
         args.trials,
         args.first_seed,
         args.first_seed + args.trials as u64 - 1,
         args.volume,
-        args.redundancy
+        args.redundancy,
+        if args.tilt > 0.0 { format!(", spectral tilt -{} dB per octave", args.tilt) } else { String::new() }
     )
     .unwrap();
     main_table(&args, &seeds, &mut out);

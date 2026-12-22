@@ -9,5 +9,12 @@ description = "Sonolink acoustic modem: OFDM physical layer, FEC, session layer,
 rustfft = "6"
 raptorq = "2"
 labrador-ldpc = "1"
-zstd = "0.13"
 sha2 = "0.10"
+
+# zstd is a C library: no C compiler targets WebAssembly here, so the browser
+# build decodes with a pure-Rust implementation and never compresses.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+zstd = "0.13"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+ruzstd = "0.8"

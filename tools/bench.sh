@@ -9,8 +9,10 @@ cargo build --release
   cat <<'DOC'
 # Sonolink benchmark: simulated phone-to-phone channel
 
-**Simulation only.** No real speaker-to-microphone transfer has been measured
-yet. The channel model and its assumptions are in
+**Simulation only.** The first real speaker-to-microphone transfers are
+recorded in [FIELD-TEST.md](FIELD-TEST.md), section 6. The signal has the
+default spectral tilt of `send` (-3 dB per octave). The channel model and its
+assumptions are in
 [CHANNEL-MODEL.md](CHANNEL-MODEL.md); the white-noise and room tables of the
 test suite are in [RESULTS.md](RESULTS.md).
 

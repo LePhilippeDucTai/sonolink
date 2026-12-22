@@ -39,6 +39,11 @@ enum Command {
         /// Packets sent, as a multiple of the minimum needed (1.5 tolerates about 30 % loss)
         #[arg(long, default_value_t = 1.5)]
         redundancy: f32,
+        /// Soften the sound: attenuate high frequencies by this many dB per
+        /// octave (0 = flat and harsher, 3 = pink-noise slope). A steeper slope
+        /// costs margin on the upper band.
+        #[arg(long, default_value_t = 3.0)]
+        tilt: f32,
         /// Keep sending until interrupted (the receiver can start at any time)
         #[arg(long = "loop")]
         looping: bool,
@@ -85,6 +90,9 @@ enum Command {
         /// Packets sent, as a multiple of the minimum needed
         #[arg(long, default_value_t = 1.5)]
         redundancy: f32,
+        /// Spectral tilt of the transmitted signal in dB per octave, as in `send`
+        #[arg(long, default_value_t = 3.0)]
+        tilt: f32,
         /// Only measure this profile (repeatable; default: all four)
         #[arg(long, value_parser = parse_profile)]
         profile: Vec<ProfileId>,
@@ -131,19 +139,20 @@ fn print_profiles() {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
-        Command::Send { file, profile, volume, wav, rate, redundancy, looping, device, stereo } => {
-            send::run(send::SendArgs { file, profile, volume, wav, rate, redundancy, looping, device, stereo })
+        Command::Send { file, profile, volume, wav, rate, redundancy, tilt, looping, device, stereo } => {
+            send::run(send::SendArgs { file, profile, volume, wav, rate, redundancy, tilt, looping, device, stereo })
         }
         Command::Recv { out, wav, timeout, profile, device } => {
             recv::run(recv::RecvArgs { out, wav, timeout, profile, device })
         }
-        Command::Bench { trials, first_seed, quick, volume, redundancy, profile, jobs } => {
+        Command::Bench { trials, first_seed, quick, volume, redundancy, tilt, profile, jobs } => {
             bench::run(bench::BenchArgs {
                 trials,
                 first_seed,
                 quick,
                 volume,
                 redundancy,
+                tilt,
                 profiles: if profile.is_empty() { ProfileId::ALL.to_vec() } else { profile },
                 jobs: jobs
                     .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)),
