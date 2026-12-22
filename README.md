@@ -110,7 +110,8 @@ offset with drift, a 48 kHz to 44.1 kHz conversion, pink and white noise,
 and 16-bit quantisation. Its assumptions are written down and frozen in
 [docs/CHANNEL-MODEL.md](docs/CHANNEL-MODEL.md).
 
-50 transfers per row, one seed each, default settings:
+50 transfers per row, one seed each, default settings (noise-like preamble,
+spectrum tilted by 3 dB per octave):
 
 | Profile | File | Restored | Useful rate | Decoded after | Codewords lost |
 |---|---|---:|---:|---:|---:|
@@ -118,10 +119,10 @@ and 16-bit quantisation. Its assumptions are written down and frozen in
 | `robust` | 32 kB text | 50/50 | 427 B/s | 76.8 s | 0.0 % |
 | `normal` | 16 kB random | 50/50 | 686 B/s | 23.9 s | 0.0 % |
 | `normal` | 32 kB text | 50/50 | 1567 B/s | 20.9 s | 0.0 % |
-| `fast` | 48 kB random | 50/50 | **1662 B/s** | 29.6 s | 0.2 % |
+| `fast` | 48 kB random | 50/50 | **1662 B/s** | 29.6 s | 0.6 % |
 | `fast` | 32 kB text | 50/50 | **3325 B/s** | 9.9 s | 0.7 % |
-| `turbo` | 128 kB random | 0/50 | - | - | 70.9 % |
-| `turbo` | 32 kB text | 0/50 | - | - | 70.4 % |
+| `turbo` | 128 kB random | 0/50 | - | - | 91.8 % |
+| `turbo` | 32 kB text | 0/50 | - | - | 91.7 % |
 
 Useful rate is bytes of the original file per second, from the first frame
 heard to the frame that completes the file, every overhead included. The
@@ -140,9 +141,9 @@ per cell):
 
 | Reference SNR | 36 dB | 30 dB (nominal) | 24 dB | 18 dB | 12 dB | 6 dB | 0 dB |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `robust` | 25/25 | 25/25 | 25/25 | 25/25 | 25/25 | 21/25 | 0/25 |
-| `normal` | 25/25 | 25/25 | 25/25 | 25/25 | 0/25 | 0/25 | 0/25 |
-| `fast` | 25/25 | 25/25 | 12/25 | 0/25 | 0/25 | 0/25 | 0/25 |
+| `robust` | 25/25 | 25/25 | 25/25 | 25/25 | 25/25 | 4/25 | 0/25 |
+| `normal` | 25/25 | 25/25 | 25/25 | 21/25 | 0/25 | 0/25 | 0/25 |
+| `fast` | 25/25 | 25/25 | 8/25 | 0/25 | 0/25 | 0/25 | 0/25 |
 
 | Direct-to-reverberant ratio | 20 dB | 10 dB (nominal) | 5 dB | 0 dB | -5 dB |
 |---|---:|---:|---:|---:|---:|
@@ -150,11 +151,14 @@ per cell):
 
 | Total clock offset | 0 ppm | 100 ppm (nominal) | 300 ppm | 1000 ppm |
 |---|---:|---:|---:|---:|
-| `robust`, `normal` | 25/25 | 25/25 | 25/25 | 0/25 |
-| `fast` | 25/25 | 25/25 | 19/25 | 0/25 |
+| `robust`, `normal`, `fast` | 25/25 | 25/25 | 25/25 | 0/25 |
 
 Reading: reverberation is handled; `fast` has less than 6 dB of noise margin
-in this model, `normal` has at least 12 dB and `robust` at least 18 dB.
+in this model, `normal` has about 12 dB (21/25 at that point) and `robust` at
+least 18 dB. The softer sound has a price: with the former chirp preamble and
+a flat spectrum, `robust` restored 21/25 at 6 dB and `fast` 12/25 at 24 dB.
+`fast` also stops working when the speaker is driven 10 dB into distortion
+(0/25).
 The reference SNR is defined for a full-scale sine; the receiver measures
 about 10 dB less on the actual signal. The complete tables, including the
 drive-level sweep and the "which impairment limits the link" breakdown, are
@@ -289,7 +293,7 @@ pure-Rust implementation.
 - One file at a time, no encryption, no resume across sessions.
 
 Next candidates: an intermediate profile between `fast` and `turbo` (the
-receiver measures about 19 dB in the phone channel, far above what `fast`
+receiver measures about 18 dB in the phone channel, far above what `fast`
 needs in white noise and just short of what `turbo` needs),
 and a sender in the browser, for phone-to-phone transfers. More ideas,
 ranked by expected gain, are in
